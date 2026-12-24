@@ -15,6 +15,7 @@ jobs:
 
       - name: Build (unsigned)
         run: |
+          touch build.log
           set -o pipefail
           xcodebuild \
             -project poc/hotd0g.xcodeproj \
