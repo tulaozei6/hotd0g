@@ -4,14 +4,14 @@ on:
   push:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: macos-14
     steps:
       - uses: actions/checkout@v4
-
-      - name: Select Xcode
-        run: sudo xcode-select -s /Applications/Xcode.app
 
       - name: Build (unsigned)
         run: |
@@ -26,17 +26,25 @@ jobs:
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGNING_ALLOWED=NO \
             CONFIGURATION_BUILD_DIR="$PWD/build" \
-            build | tail -60
+            build 2>&1 | tee build.log | tail -80
 
       - name: Package unsigned ipa
+        if: success()
         run: |
           mkdir -p Payload
           cp -R build/hotd0g.app Payload/
           zip -qr hotd0g-unsigned.ipa Payload
           ls -la hotd0g-unsigned.ipa
 
-      - uses: actions/upload-artifact@v4
-        with:
-          name: hotd0g-unsigned
-          path: hotd0g-unsigned.ipa
-          retention-days: 14
+      - name: Publish results
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="build-${{ github.run_number }}"
+          NOTES="job_status=${{ job.status }}"
+          if [ -f hotd0g-unsigned.ipa ]; then
+            gh release create "$TAG" hotd0g-unsigned.ipa build.log --title "build-${{ github.run_number }}" --notes "$NOTES" || true
+          else
+            gh release create "$TAG" build.log --title "build-${{ github.run_number }}" --notes "$NOTES" || true
+          fi
