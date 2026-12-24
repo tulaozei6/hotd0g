@@ -13,6 +13,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Xcode info
+        run: |
+          xcodebuild -version
+          ls /Applications | grep -i xcode || true
+
       - name: Build (unsigned)
         run: |
           touch build.log
